@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vision AI — applied-science-api demo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --accent:      #6366f1;
+      --accent-dark: #4f46e5;
+      --grpc:        #0ea5e9;
+      --grpc-dark:   #0284c7;
+      --stream:      #10b981;
+      --stream-dark: #059669;
+      --bg:          #f3f4f8;
+      --surface:     #ffffff;
+      --border:      #e5e7eb;
+      --text:        #111827;
+      --muted:       #6b7280;
+      --radius:      16px;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 11px 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+      box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    }
+    .logo {
+      width: 32px; height: 32px;
+      background: var(--accent);
+      border-radius: 9px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 17px; flex-shrink: 0;
+    }
+    header h1 { font-size: 14px; font-weight: 600; }
+    header .sub { font-size: 11px; color: var(--muted); }
+    .status-pill {
+      margin-left: auto;
+      display: flex; align-items: center; gap: 6px;
+      font-size: 12px; color: var(--muted);
+      background: var(--bg);
+      padding: 4px 10px; border-radius: 20px; flex-shrink: 0;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #d1d5db; transition: background .3s; }
+    .dot.online  { background: #22c55e; box-shadow: 0 0 0 3px #dcfce7; }
+    .dot.offline { background: #ef4444; box-shadow: 0 0 0 3px #fee2e2; }
+
+    /* ── Messages ── */
+    #messages {
+      flex: 1; overflow-y: auto;
+      padding: 24px 16px;
+      display: flex; flex-direction: column; gap: 20px;
+      scroll-behavior: smooth;
+    }
+
+    .welcome { text-align: center; padding: 32px 20px; color: var(--muted); }
+    .welcome .icon { font-size: 44px; margin-bottom: 10px; }
+    .welcome h2 { font-size: 19px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+    .welcome p  { font-size: 13px; line-height: 1.6; max-width: 360px; margin: 0 auto; }
+    .suggestions {
+      display: flex; flex-wrap: wrap; gap: 8px;
+      justify-content: center; margin-top: 18px;
+    }
+    .suggestion-chip {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 20px; padding: 5px 13px; font-size: 12px;
+      cursor: pointer; transition: all .15s;
+    }
+    .suggestion-chip:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ── Bubbles ── */
+    .msg { display: flex; flex-direction: column; max-width: min(680px, 92%); }
+    .msg.user { align-self: flex-end; align-items: flex-end; }
+    .msg.ai   { align-self: flex-start; align-items: flex-start; }
+    .bubble {
+      padding: 11px 15px; border-radius: var(--radius);
+      font-size: 14px; line-height: 1.65; word-break: break-word;
+    }
+    .msg.user .bubble {
+      background: var(--accent); color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.ai .bubble {
+      background: var(--surface); color: var(--text);
+      border-bottom-left-radius: 4px;
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 4px rgba(0,0,0,.05);
+    }
+    .msg-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; font-weight: 500; letter-spacing: .3px; }
+
+    /* image thumbs in user bubble */
+    .thumb-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 7px; }
+    .thumb { width: 72px; height: 72px; object-fit: cover; border-radius: 9px; border: 2px solid rgba(255,255,255,.3); }
+    .thumb-more { width: 72px; height: 72px; border-radius: 9px; background: rgba(255,255,255,.25); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; color: #fff; }
+
+    /* transport badge */
+    .transport-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 10px; font-weight: 600; padding: 2px 8px;
+      border-radius: 20px; margin-bottom: 5px; letter-spacing: .3px;
+      text-transform: uppercase;
+    }
+    .badge-rest        { background: #ede9fe; color: var(--accent); }
+    .badge-grpc        { background: #e0f2fe; color: var(--grpc-dark); }
+    .badge-grpc-stream { background: #d1fae5; color: var(--stream-dark); }
+
+    /* meta footer */
+    .meta { font-size: 11px; color: var(--muted); margin-top: 5px; display: flex; gap: 10px; flex-wrap: wrap; }
+
+    /* ── Thinking bubble ── */
+    .steps-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+    .step-chip {
+      font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 20px;
+      background: var(--bg); color: var(--muted); border: 1px solid var(--border);
+      transition: all .3s; display: flex; align-items: center; gap: 4px;
+    }
+    .step-chip.active { background: #ede9fe; color: var(--accent); border-color: #c4b5fd; }
+    .step-chip.done   { background: #dcfce7; color: #15803d; border-color: #86efac; }
+
+    .dots span {
+      display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+      background: #9ca3af; margin: 0 2px;
+      animation: bounce 1.2s ease-in-out infinite;
+    }
+    .dots span:nth-child(2) { animation-delay: .2s; }
+    .dots span:nth-child(3) { animation-delay: .4s; }
+    @keyframes bounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-5px)} }
+
+    .cursor::after { content:'▋'; animation: blink .8s step-end infinite; color: var(--accent); font-size:.9em; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+    /* streaming pulse ring for live gRPC stream */
+    .live-dot {
+      display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+      background: var(--stream); margin-right: 4px;
+      box-shadow: 0 0 0 0 rgba(16,185,129,.5);
+      animation: pulse-ring 1.5s ease-out infinite;
+    }
+    @keyframes pulse-ring { 0%{box-shadow:0 0 0 0 rgba(16,185,129,.5)} 70%{box-shadow:0 0 0 8px rgba(16,185,129,0)} 100%{box-shadow:0 0 0 0 rgba(16,185,129,0)} }
+
+    /* ── Input area ── */
+    #input-area { background: var(--surface); border-top: 1px solid var(--border); padding: 10px 16px 14px; flex-shrink: 0; }
+
+    /* transport selector */
+    .transport-selector {
+      display: flex; gap: 6px; margin-bottom: 9px;
+    }
+    .t-btn {
+      flex: 1; padding: 6px 4px; border-radius: 10px;
+      border: 1.5px solid var(--border); background: var(--bg);
+      font-family: inherit; font-size: 12px; font-weight: 500;
+      cursor: pointer; transition: all .15s; color: var(--muted);
+      display: flex; align-items: center; justify-content: center; gap: 5px;
+    }
+    .t-btn:hover { border-color: var(--muted); color: var(--text); }
+    .t-btn.active-rest        { background: #ede9fe; border-color: var(--accent); color: var(--accent); }
+    .t-btn.active-grpc        { background: #e0f2fe; border-color: var(--grpc); color: var(--grpc-dark); }
+    .t-btn.active-grpc-stream { background: #d1fae5; border-color: var(--stream); color: var(--stream-dark); }
+
+    .t-btn .t-dot {
+      width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+    }
+    .t-btn[data-t="rest"]        .t-dot { background: var(--accent); }
+    .t-btn[data-t="grpc"]        .t-dot { background: var(--grpc); }
+    .t-btn[data-t="grpc-stream"] .t-dot { background: var(--stream); }
+
+    #preview-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .preview-chip { position: relative; display: flex; align-items: center; gap: 6px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 4px 8px; font-size: 12px; }
+    .preview-chip img { width: 28px; height: 28px; object-fit: cover; border-radius: 5px; }
+    .preview-chip .rm { cursor: pointer; color: var(--muted); font-size: 15px; line-height: 1; margin-left: 2px; }
+    .preview-chip .rm:hover { color: #ef4444; }
+
+    .input-row { display: flex; gap: 8px; align-items: flex-end; }
+    #attach-btn { width: 38px; height: 38px; border-radius: 11px; border: 1px solid var(--border); background: var(--bg); cursor: pointer; font-size: 17px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all .15s; }
+    #attach-btn:hover { background: #ede9fe; border-color: var(--accent); }
+    #file-input { display: none; }
+    #question { flex: 1; border: 1px solid var(--border); border-radius: 13px; padding: 9px 14px; font-family: inherit; font-size: 14px; resize: none; outline: none; max-height: 110px; line-height: 1.5; transition: border-color .2s; }
+    #question:focus { border-color: var(--accent); }
+    #send-btn { width: 38px; height: 38px; border-radius: 11px; border: none; background: var(--accent); color: #fff; cursor: pointer; font-size: 17px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background .15s, transform .1s; }
+    #send-btn:hover  { background: var(--accent-dark); }
+    #send-btn:active { transform: scale(.92); }
+    #send-btn:disabled { background: #d1d5db; cursor: not-allowed; }
+
+    /* drag overlay */
+    .drag-over #messages::after { content: 'Drop images here'; position: fixed; inset: 0; background: rgba(99,102,241,.08); border: 3px dashed var(--accent); display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 600; color: var(--accent); pointer-events: none; z-index: 10; border-radius: 12px; margin: 8px; }
+
+    /* scrollbar */
+    #messages::-webkit-scrollbar { width: 5px; }
+    #messages::-webkit-scrollbar-track { background: transparent; }
+    #messages::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">👁</div>
+  <div>
+    <h1>Vision AI</h1>
+    <div class="sub">applied-science-api · localhost:8080</div>
+  </div>
+  <div class="status-pill">
+    <span class="dot" id="status-dot"></span>
+    <span id="status-label">checking…</span>
+  </div>
+</header>
+
+<div id="messages">
+  <div class="welcome" id="welcome">
+    <div class="icon">🖼️</div>
+    <h2>Ask anything about an image</h2>
+    <p>Attach a screenshot, photo, or diagram. Choose REST, gRPC, or live gRPC streaming — then ask a question.</p>
+    <div class="suggestions">
+      <span class="suggestion-chip" onclick="setSuggestion(this)">Describe what you see</span>
+      <span class="suggestion-chip" onclick="setSuggestion(this)">What text is visible?</span>
+      <span class="suggestion-chip" onclick="setSuggestion(this)">What's the mood or tone?</span>
+      <span class="suggestion-chip" onclick="setSuggestion(this)">Identify any UI elements</span>
+      <span class="suggestion-chip" onclick="setSuggestion(this)">Compare these images</span>
+    </div>
+  </div>
+</div>
+
+<div id="input-area">
+  <!-- Transport selector -->
+  <div class="transport-selector">
+    <button class="t-btn active-rest" data-t="rest" onclick="setTransport(this)">
+      <span class="t-dot"></span> REST
+    </button>
+    <button class="t-btn" data-t="grpc" onclick="setTransport(this)">
+      <span class="t-dot"></span> gRPC Unary
+    </button>
+    <button class="t-btn" data-t="grpc-stream" onclick="setTransport(this)">
+      <span class="t-dot"></span> gRPC Stream
+    </button>
+  </div>
+
+  <div id="preview-row"></div>
+  <div class="input-row">
+    <button id="attach-btn" title="Attach image" onclick="document.getElementById('file-input').click()">📎</button>
+    <input type="file" id="file-input" accept="image/png,image/jpeg,image/gif,image/webp" multiple />
+    <textarea id="question" placeholder="Ask something about your image…" rows="1"></textarea>
+    <button id="send-btn" title="Send" onclick="sendMessage()">➤</button>
+  </div>
+</div>
+
+<script>
+  const msgs        = document.getElementById('messages');
+  const previewRow  = document.getElementById('preview-row');
+  const qInput      = document.getElementById('question');
+  const sendBtn     = document.getElementById('send-btn');
+  const fileInput   = document.getElementById('file-input');
+
+  let pendingFiles = [];
+  let currentTransport = 'rest';
+
+  // ── Status ────────────────────────────────────────────────────────────────
+  async function checkStatus() {
+    const dot   = document.getElementById('status-dot');
+    const label = document.getElementById('status-label');
+    try {
+      const r = await fetch('/api/status');
+      const d = await r.json();
+      dot.className   = 'dot ' + (d.ok ? 'online' : 'offline');
+      label.textContent = d.ok ? 'Service online' : 'Service offline';
+    } catch {
+      dot.className = 'dot offline';
+      label.textContent = 'Unreachable';
+    }
+  }
+  checkStatus();
+  setInterval(checkStatus, 15000);
+
+  // ── Transport selector ────────────────────────────────────────────────────
+  function setTransport(btn) {
+    document.querySelectorAll('.t-btn').forEach(b => {
+      b.className = 't-btn';
+    });
+    currentTransport = btn.dataset.t;
+    btn.classList.add('active-' + currentTransport);
+  }
+
+  // ── Files ─────────────────────────────────────────────────────────────────
+  fileInput.addEventListener('change', () => addFiles([...fileInput.files]));
+  function addFiles(files) {
+    for (const f of files) {
+      if (pendingFiles.length >= 10) break;
+      if (!f.type.startsWith('image/')) continue;
+      pendingFiles.push(f);
+    }
+    fileInput.value = '';
+    renderPreviews();
+  }
+  function renderPreviews() {
+    previewRow.innerHTML = '';
+    pendingFiles.forEach((f, i) => {
+      const url = URL.createObjectURL(f);
+      const chip = document.createElement('div');
+      chip.className = 'preview-chip';
+      chip.innerHTML = `<img src="${url}" /><span>${f.name.length > 16 ? f.name.slice(0,13)+'…' : f.name}</span><span class="rm" onclick="removeFile(${i})">×</span>`;
+      previewRow.appendChild(chip);
+    });
+  }
+  function removeFile(i) { pendingFiles.splice(i, 1); renderPreviews(); }
+
+  // ── Drag & drop ───────────────────────────────────────────────────────────
+  document.body.addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drag-over'); });
+  document.body.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drag-over'); });
+  document.body.addEventListener('drop', e => {
+    e.preventDefault(); document.body.classList.remove('drag-over');
+    addFiles([...e.dataTransfer.files].filter(f => f.type.startsWith('image/')));
+  });
+
+  // ── Input ─────────────────────────────────────────────────────────────────
+  qInput.addEventListener('input', () => {
+    qInput.style.height = 'auto';
+    qInput.style.height = Math.min(qInput.scrollHeight, 110) + 'px';
+  });
+  qInput.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
+  function setSuggestion(el) { qInput.value = el.textContent; qInput.dispatchEvent(new Event('input')); qInput.focus(); }
+
+  // ── Send ──────────────────────────────────────────────────────────────────
+  async function sendMessage() {
+    const question = qInput.value.trim();
+    if (!pendingFiles.length) { alert('Please attach at least one image.'); return; }
+
+    const files = [...pendingFiles];
+    pendingFiles = [];
+    renderPreviews();
+
+    const q = question || 'Describe what you see in this image.';
+    qInput.value = '';
+    qInput.style.height = 'auto';
+    sendBtn.disabled = true;
+
+    document.getElementById('welcome')?.remove();
+    appendUser(files, q);
+
+    const thinkId = 'think-' + Date.now();
+    appendThinking(thinkId);
+
+    // Animate upload step immediately
+    activateStep(thinkId, 'up');
+
+    try {
+      const fd = new FormData();
+      fd.append('question', q);
+      fd.append('transport', currentTransport);
+      files.forEach(f => fd.append('images', f));
+
+      const resp = await fetch('/api/analyze', { method: 'POST', body: fd });
+      if (!resp.ok) throw new Error(await resp.text());
+
+      const reader  = resp.body.getReader();
+      const dec     = new TextDecoder();
+      let buf       = '';
+      let textEl    = null;
+      let answered  = false;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split('\n');
+        buf = lines.pop();
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          const ev = JSON.parse(line.slice(6));
+
+          if (ev.type === 'step') {
+            if (ev.step === 'uploading') activateStep(thinkId, 'up');
+            if (ev.step === 'generating') {
+              activateStep(thinkId, 's3');
+              setTimeout(() => activateStep(thinkId, 'ai'), 100);
+            }
+          }
+
+          if (ev.type === 'uploaded') {
+            // update step label with count
+            const upEl = document.getElementById(`${thinkId}-up`);
+            if (upEl && ev.total > 1) upEl.textContent = `📤 ${ev.index}/${ev.total} uploaded`;
+          }
+
+          if (ev.type === 'token') {
+            if (!answered) {
+              document.getElementById(thinkId)?.remove();
+              textEl = appendAIShell(currentTransport);
+              answered = true;
+            }
+            if (textEl) {
+              textEl.textContent += ev.text;
+              scrollBottom();
+            }
+          }
+
+          if (ev.type === 'done') {
+            if (textEl) {
+              textEl.classList.remove('cursor');
+              appendMeta(textEl, ev);
+            }
+          }
+
+          if (ev.type === 'error') {
+            document.getElementById(thinkId)?.remove();
+            appendError(ev.message);
+          }
+        }
+      }
+    } catch (err) {
+      document.getElementById(thinkId)?.remove();
+      appendError(err.message || 'Something went wrong.');
+    } finally {
+      sendBtn.disabled = false;
+    }
+  }
+
+  // ── DOM helpers ───────────────────────────────────────────────────────────
+  function appendUser(files, question) {
+    const el = document.createElement('div');
+    el.className = 'msg user';
+    const visible = files.slice(0, 4);
+    const extra   = files.length - visible.length;
+    const thumbs  = visible.map(f => `<img class="thumb" src="${URL.createObjectURL(f)}" />`).join('');
+    const more    = extra > 0 ? `<div class="thumb-more">+${extra}</div>` : '';
+    el.innerHTML = `
+      <div class="msg-label">You</div>
+      <div class="bubble">
+        <div class="thumb-row">${thumbs}${more}</div>
+        <div>${escHtml(question)}</div>
+      </div>`;
+    msgs.appendChild(el);
+    scrollBottom();
+  }
+
+  function appendThinking(id) {
+    const el = document.createElement('div');
+    el.className = 'msg ai thinking';
+    el.id = id;
+    el.innerHTML = `
+      <div class="msg-label">Vision AI</div>
+      <div class="bubble">
+        <div class="steps-row">
+          <div class="step-chip" id="${id}-up">📤 Uploading</div>
+          <div class="step-chip" id="${id}-s3">☁️ Storing</div>
+          <div class="step-chip" id="${id}-ai">🧠 Analyzing</div>
+        </div>
+        <div class="dots"><span></span><span></span><span></span></div>
+      </div>`;
+    msgs.appendChild(el);
+    scrollBottom();
+  }
+
+  function activateStep(thinkId, stepId) {
+    const prev = { up: null, s3: 'up', ai: 's3' };
+    const p = prev[stepId];
+    if (p) {
+      const pEl = document.getElementById(`${thinkId}-${p}`);
+      if (pEl) { pEl.classList.remove('active'); pEl.classList.add('done'); pEl.textContent = '✓ ' + pEl.textContent.replace(/^.\s/, ''); }
+    }
+    const el = document.getElementById(`${thinkId}-${stepId}`);
+    if (el) el.classList.add('active');
+  }
+
+  const TRANSPORT_META = {
+    'rest':        { label: 'REST',        cls: 'badge-rest',        icon: '⚡' },
+    'grpc':        { label: 'gRPC Unary',  cls: 'badge-grpc',        icon: '⚙️' },
+    'grpc-stream': { label: 'gRPC Stream', cls: 'badge-grpc-stream', icon: '🟢' },
+  };
+
+  function appendAIShell(transport) {
+    const el = document.createElement('div');
+    el.className = 'msg ai';
+    const m = TRANSPORT_META[transport] || TRANSPORT_META['rest'];
+    const liveIndicator = transport === 'grpc-stream'
+      ? `<span class="live-dot"></span>` : '';
+    const textId = 'ai-text-' + Date.now();
+    el.innerHTML = `
+      <div class="msg-label">Vision AI</div>
+      <div class="transport-badge ${m.cls}">${liveIndicator}${m.icon} ${m.label}</div>
+      <div class="bubble"><div id="${textId}" class="cursor"></div></div>
+      <div class="meta" id="${textId}-meta"></div>`;
+    msgs.appendChild(el);
+    scrollBottom();
+    return document.getElementById(textId);
+  }
+
+  function appendMeta(textEl, ev) {
+    const metaEl = document.getElementById(textEl.id + '-meta');
+    if (!metaEl) return;
+    const time   = ev.elapsed_ms ? `⏱ ${(ev.elapsed_ms/1000).toFixed(1)}s` : '';
+    const tokens = ev.usage?.total_tokens ? `📊 ${ev.usage.total_tokens} tokens` : '';
+    metaEl.innerHTML = [time, tokens].filter(Boolean).map(s => `<span>${s}</span>`).join('');
+  }
+
+  function appendError(msg) {
+    const el = document.createElement('div');
+    el.className = 'msg ai';
+    el.innerHTML = `
+      <div class="msg-label">Vision AI</div>
+      <div class="bubble" style="color:#ef4444;background:#fef2f2;border-color:#fecaca">⚠️ ${escHtml(msg)}</div>`;
+    msgs.appendChild(el);
+    scrollBottom();
+  }
+
+  function scrollBottom() { msgs.scrollTop = msgs.scrollHeight; }
+  function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+</script>
+</body>
+</html>
