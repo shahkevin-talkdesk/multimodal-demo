@@ -393,6 +393,14 @@
             }
           }
 
+          if (ev.type === 'converted') {
+            // Azure can't decode this format — we transcoded it to JPEG first
+            const upEl = document.getElementById(`${thinkId}-up`);
+            const kb = n => `${Math.round(n / 1024)} KB`;
+            if (upEl) upEl.textContent =
+              `🔄 converted ${ev.from.toUpperCase()} → JPEG (${kb(ev.before_bytes)} → ${kb(ev.after_bytes)})`;
+          }
+
           if (ev.type === 'uploaded') {
             // update step label with count
             const upEl = document.getElementById(`${thinkId}-up`);

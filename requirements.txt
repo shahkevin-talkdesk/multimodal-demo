@@ -1,3 +1,8 @@
 flask>=3.0
 requests>=2.31
 python-dotenv>=1.0
+
+# Auto-transcode formats Azure vision can't read (AVIF, HEIC, TIFF, BMP) to JPEG.
+# Pillow 11.3+ has built-in AVIF support; pillow-heif adds HEIC/HEIF.
+pillow>=11.3.0
+pillow-heif>=1.0
